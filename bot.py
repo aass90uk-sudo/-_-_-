@@ -38,7 +38,6 @@ client = Groq(api_key=GROQ_API_KEY)
 # ==========================================
 
 DATA_DIR = "/data" if os.path.isdir("/data") else "."
-
 os.makedirs(DATA_DIR, exist_ok=True)
 
 HISTORY_FILE = os.path.join(
@@ -46,21 +45,17 @@ HISTORY_FILE = os.path.join(
     "published_history.json"
 )
 
-# علامة تمنع تكرار المنشور الافتتاحي
-STARTUP_ANNOUNCEMENT_FILE = os.path.join(
-    DATA_DIR,
-    "islamic_magazine_intro_published.json"
-)
-
 
 # ==========================================
-# 3. نماذج Groq
+# 3. نماذج Groq وإعدادات التوليد
 # ==========================================
 
 MODELS_TO_USE = [
     "openai/gpt-oss-120b",
     "openai/gpt-oss-20b",
 ]
+
+TOKEN_LIMITS = [1800, 2400]
 
 
 # ==========================================
@@ -129,7 +124,7 @@ SECTIONS = {
 - آيات التوبة والغفلة والإنابة.
 
 لا تكتفي بنقل الآية وشرحها سطحياً.
-اجعلي القارئ يتأمل في دلالتها وأثرها في حياته.
+اجعلي القارئة تتأمل في دلالتها وأثرها في حياتها.
 """,
 
     "بصائر شرعية": """
@@ -199,9 +194,14 @@ SYSTEM_PROMPT = """
 
 شخصيتك:
 - تتحدثين بصيغة أنثوية ثابتة.
+- تكتبين وكأنك أخت تخاطب أخواتها المؤمنات الموحّدات.
+- تخاطبين النساء بصيغة المؤنث، لا بصيغة المذكر.
+- يمكنك استخدام عبارات طبيعية مثل: أخواتي الغاليات،
+  يا أخواتي في الله، وأخواتي المؤمنات.
+- لا تكرري النداء في كل فقرة، بل استخدميه حيث يناسب المعنى.
 - أسلوبك هادئ وأدبي وفكري وعميق.
 - لغتك عربية فصيحة وسليمة.
-- تخاطبين القارئات باحترام ودفء.
+- تخاطبين القارئات باحترام ودفء وأخوّة إيمانية.
 - لا تنتقلين بين شخصية الرجل والمرأة.
 - لا تدعين أنك إنسانة حقيقية أو صاحبة تجارب شخصية.
 
@@ -211,9 +211,13 @@ SYSTEM_PROMPT = """
 وتزكية النفوس.
 
 طول المنشور:
-من 900 إلى 1500 حرف تقريباً بحسب الموضوع.
-لا تطيلي لمجرد زيادة عدد الأحرف.
-ولا تختصري الموضوع حتى يصبح سطحياً.
+- اكتبي منشوراً متوسط الطول ومريحاً للقارئة.
+- لا تطيلي حتى لا تشعري القارئة بالملل.
+- لا تختصري الفكرة حتى تصبح سطحية أو ناقصة.
+- امنحي الموضوع حقه من الشرح والتأمل.
+- اجعلي كل فقرة تضيف معنى أو فائدة.
+- اجعلي طول المنشور مناسباً لطبيعة الموضوع نفسه.
+- لا تلتزمي بعدد محدد من الأحرف.
 
 الأسلوب:
 - عنوان جذاب ومباشر.
@@ -222,6 +226,8 @@ SYSTEM_PROMPT = """
 - عمق فكري وأدبي دون تكلف.
 - أدلة شرعية في مواضعها المناسبة.
 - خاتمة ذات معنى وليست مكررة.
+- اجعلي النبرة قريبة من حديث أخت لأخواتها،
+  دون تصنع أو مبالغة في العاطفة.
 
 المرجعية:
 القرآن الكريم والسنة النبوية الصحيحة
@@ -246,9 +252,17 @@ SYSTEM_PROMPT = """
 - لا تكتبي عبارة الصدقة الجارية.
 - لا تكتبي تعليمات تقنية أو رموزاً خاصة.
 
+قواعد جودة الكتابة:
+- اكتبي الموضوع بأسلوب طبيعي ومترابط.
+- احرصي على اكتمال الفكرة والخاتمة.
+- تجنبي التوقف المفاجئ أو إنهاء الكلام في منتصف جملة.
+- لا تستخدمي الحشو لمجرد إطالة المنشور.
+
 المطلوب:
 منشور إسلامي أصيل ومتوسط الطول،
-يجمع بين المعرفة والتأمل والفائدة الإيمانية.
+يجمع بين المعرفة والتأمل والفائدة الإيمانية،
+ويخاطب الأخوات المؤمنات الموحّدات
+بروح الأخوّة والمحبة والنصيحة الصادقة.
 """
 
 
@@ -327,31 +341,7 @@ def save_to_history(title):
 
 
 # ==========================================
-# 12. استخراج عنوان المنشور
-# ==========================================
-
-def extract_title(post_text):
-
-    lines = [
-        line.strip()
-        for line in post_text.splitlines()
-        if line.strip()
-    ]
-
-    if not lines:
-        return "منشور إسلامي"
-
-    return (
-        lines[0]
-        .replace("**", "")
-        .replace("*", "")
-        .replace("#", "")
-        .strip()
-    )
-
-
-# ==========================================
-# 13. الاتصال بواجهة Telegram
+# 12. الاتصال بواجهة Telegram
 # ==========================================
 
 def call_telegram(method, payload):
@@ -397,7 +387,7 @@ def call_telegram(method, payload):
 
 
 # ==========================================
-# 14. نشر الرسائل في القناة
+# 13. نشر الرسائل في القناة
 # ==========================================
 
 def send_to_telegram(text):
@@ -414,177 +404,7 @@ def send_to_telegram(text):
 
 
 # ==========================================
-# 15. تثبيت المنشور في القناة
-# ==========================================
-
-def pin_channel_message(message_id):
-
-    success, result = call_telegram(
-        "pinChatMessage",
-        {
-            "chat_id": CHANNEL_ID,
-            "message_id": message_id,
-            "disable_notification": True,
-        }
-    )
-
-    if success:
-
-        print("تم تثبيت المنشور في القناة بنجاح ❤️")
-
-        return True
-
-    print(
-        "تعذر تثبيت المنشور. "
-        "تحققي من صلاحيات البوت في القناة: "
-        f"{result}"
-    )
-
-    return False
-
-
-# ==========================================
-# 16. علامة نشر المنشور الافتتاحي
-# ==========================================
-
-def startup_announcement_already_published():
-
-    if not os.path.exists(STARTUP_ANNOUNCEMENT_FILE):
-        return False
-
-    try:
-
-        with open(
-            STARTUP_ANNOUNCEMENT_FILE,
-            "r",
-            encoding="utf-8"
-        ) as file:
-
-            data = json.load(file)
-
-        return data.get("published") is True
-
-    except Exception as error:
-
-        print(f"تعذر قراءة علامة الافتتاحية: {error}")
-
-        return False
-
-
-def save_startup_announcement_status(message_id):
-
-    data = {
-        "published": True,
-        "message_id": message_id,
-        "date": datetime.now().strftime("%Y-%m-%d %H:%M")
-    }
-
-    temp_file = STARTUP_ANNOUNCEMENT_FILE + ".tmp"
-
-    with open(
-        temp_file,
-        "w",
-        encoding="utf-8"
-    ) as file:
-
-        json.dump(
-            data,
-            file,
-            ensure_ascii=False,
-            indent=2
-        )
-
-    os.replace(
-        temp_file,
-        STARTUP_ANNOUNCEMENT_FILE
-    )
-
-
-# ==========================================
-# 17. المنشور الافتتاحي لريحانة
-# ==========================================
-
-def publish_startup_announcement():
-
-    if startup_announcement_already_published():
-
-        print(
-            "المنشور الافتتاحي سبق نشره، "
-            "لن نكرر نشره."
-        )
-
-        return
-
-    print("جاري إعداد رسالة افتتاح المجلة الإسلامية...")
-
-    announcement = """
-<b>بسم الله الرحمن الرحيم</b>
-
-🌿 <b>من أرض المَغْرِبِ الأَوْسَطِ، من عبق الأندلس...</b>
-
-أطلّ عليكنّ أنا ريحانة، أخواتي الموحدات، برسالة جديدة وهوية جديدة لهذه القناة.
-
-نودّ أن نُعلمكنّ أن محتوى الوعي الزوجي والأسري الذي عرفتْه هذه القناة قد استُبدل بمحتوى إيماني، لتكون هذه المساحة مجلةً إسلامية شاملة، نلتقي فيها على العلم والبصيرة والتذكير بالله.
-
-ستكون لنا وقفات مع القرآن والسنة، وصفحات من تاريخ أمتنا، وتأملات في النفس والقلب؛ لنتعلّم ونتواصى بالخير، ونمضي معًا في رحلةٍ نرجو أن تقرّبنا إلى الله.
-
-لا نطلب الكمال، وإنما نسأل الله صدق النية وحسن العمل، وأن يجعل هذه المساحة رفقةً طيبة، وكلماتٍ نافعة، وأثرًا مباركًا في قلوبكنّ.
-
-<b>مرحبًا بكنّ في رحلتنا الإيمانية. 🌿</b>
-
-<b>أختكنّ: ريحانة المَغْرِبِ الأَوْسَطِ • الأندلس</b>
-
-""" + CHANNEL_FOOTER
-
-    for attempt in range(1, 4):
-
-        try:
-
-            success, result = send_to_telegram(announcement)
-
-            if success:
-
-                message_id = (
-                    result.get("result", {}).get("message_id")
-                )
-
-                if not message_id:
-
-                    print("نُشرت الافتتاحية ولكن لم يُعثر على رقم الرسالة.")
-
-                    return
-
-                # حفظ علامة النشر حتى لا تتكرر الافتتاحية
-                save_startup_announcement_status(message_id)
-
-                print("تم نشر المنشور الافتتاحي بنجاح 🌷")
-
-                # تثبيت المنشور الافتتاحي
-                pin_channel_message(message_id)
-
-                return
-
-            print(
-                f"فشلت محاولة نشر الافتتاحية {attempt}: "
-                f"{result}"
-            )
-
-        except Exception as error:
-
-            print(
-                f"خطأ في المنشور الافتتاحي: {error}"
-            )
-
-        if attempt < 3:
-            time.sleep(10)
-
-    print(
-        "تعذر نشر الافتتاحية بعد ثلاث محاولات."
-    )
-
-
-# ==========================================
-# 18. توليد منشور إسلامي جديد
+# 14. توليد منشور إسلامي جديد
 # ==========================================
 
 def generate_unique_post(section_name):
@@ -629,13 +449,20 @@ def generate_unique_post(section_name):
 - لا تكرري العناوين السابقة.
 - لا تعيدي فكرة منشورة بعنوان مختلف.
 - لا تخرجي عن اختصاص الباب.
-- اجعلي المنشور متوسط الطول.
-- عالجي الفكرة بعمق دون حشو.
+- اجعلي المنشور متوسط الطول ومريحاً للقارئة.
+- خاطبي الأخوات المؤمنات الموحّدات بصيغة المؤنث.
+- اجعلي نبرة الكتابة قريبة من أخت تنصح أخواتها.
+- لا تطيلي دون فائدة ولا تختصري الفكرة.
+- عالجي الموضوع بعمق ووضوح.
+- اجعلي الفقرات قصيرة ومترابطة.
 - استشهدي بالنصوص الشرعية الموثوقة عند الحاجة.
 - لا تختلقي معلومات أو مصادر.
 - لا تضيفي اسم القناة أو رابطها.
 - لا تضيفي سؤالاً تفاعلياً في النهاية.
 
+اكتبي منشوراً طبيعياً متكاملاً،
+بعنوان واضح ومتن مترابط وخاتمة مناسبة.
+لا تستخدمي أي علامة خاصة لإنهاء المنشور.
 ابدئي بعنوان المنشور مباشرة.
 """
 
@@ -643,111 +470,125 @@ def generate_unique_post(section_name):
 
     for model_name in MODELS_TO_USE:
 
-        try:
+        for token_limit in TOKEN_LIMITS:
 
-            print(
-                f"جاري التوليد: {section_name} "
-                f"باستخدام {model_name}"
-            )
+            try:
 
-            completion = client.chat.completions.create(
-
-                messages=[
-                    {
-                        "role": "system",
-                        "content": SYSTEM_PROMPT
-                    },
-                    {
-                        "role": "user",
-                        "content": prompt
-                    }
-                ],
-
-                model=model_name,
-
-                temperature=0.75,
-
-                max_tokens=1200,
-            )
-
-            if not completion.choices:
-                raise ValueError("لم يُعِد النموذج أي نص")
-
-            generated_text = completion.choices[0].message.content
-
-            if not generated_text:
-                raise ValueError("النص الناتج فارغ")
-
-            generated_text = generated_text.strip()
-
-            lines = [
-                line.strip()
-                for line in generated_text.splitlines()
-                if line.strip()
-            ]
-
-            if not lines:
-                raise ValueError("النص لا يحتوي على عنوان")
-
-            title = (
-                lines[0]
-                .replace("**", "")
-                .replace("*", "")
-                .replace("#", "")
-                .strip()
-            )
-
-            previous_titles = [
-                item.casefold()
-                for item in history
-            ]
-
-            if title.casefold() in previous_titles:
-
-                raise ValueError(
-                    "العنوان مكرر في الذاكرة السابقة"
+                print(
+                    f"جاري التوليد: {section_name} "
+                    f"باستخدام {model_name} "
+                    f"وبحد {token_limit} رمز"
                 )
 
-            body = "\n".join(lines[1:]).strip()
+                completion = client.chat.completions.create(
 
-            # حماية تنسيق HTML من النصوص المولدة
-            safe_title = html.escape(title)
+                    messages=[
+                        {
+                            "role": "system",
+                            "content": SYSTEM_PROMPT
+                        },
+                        {
+                            "role": "user",
+                            "content": prompt
+                        }
+                    ],
 
-            safe_body = html.escape(body)
+                    model=model_name,
 
-            final_post = (
-                f"<b>{safe_title}</b>\n\n"
-                f"{safe_body}\n\n"
-                f"{CHANNEL_FOOTER}"
-            )
+                    temperature=0.75,
 
-            return final_post, title
+                    max_tokens=token_limit,
+                )
 
-        except Exception as error:
+                if not completion.choices:
+                    raise ValueError("لم يُعِد النموذج أي نص")
 
-            last_error = error
+                choice = completion.choices[0]
 
-            print(
-                f"تعذر استخدام {model_name}: "
-                f"{str(error)[:250]}"
-            )
+                generated_text = (
+                    choice.message.content or ""
+                ).strip()
+
+                if not generated_text:
+                    raise ValueError("النص الناتج فارغ")
+
+                lines = [
+                    line.strip()
+                    for line in generated_text.splitlines()
+                    if line.strip()
+                ]
+
+                if not lines:
+                    raise ValueError("لم يتم استخراج عنوان المنشور")
+
+                title = (
+                    lines[0]
+                    .replace("**", "")
+                    .replace("*", "")
+                    .replace("#", "")
+                    .strip()
+                )
+
+                if not title:
+                    raise ValueError("عنوان المنشور فارغ")
+
+                previous_titles = [
+                    item.casefold()
+                    for item in history
+                ]
+
+                if title.casefold() in previous_titles:
+                    raise ValueError(
+                        "العنوان مكرر في الذاكرة السابقة"
+                    )
+
+                body = "\n".join(lines[1:]).strip()
+
+                if not body:
+                    raise ValueError("متن المنشور فارغ")
+
+                safe_title = html.escape(title)
+                safe_body = html.escape(body)
+
+                final_post = (
+                    f"<b>{safe_title}</b>\n\n"
+                    f"{safe_body}\n\n"
+                    f"{CHANNEL_FOOTER}"
+                )
+
+                print(
+                    f"تم إنشاء المنشور بنجاح: "
+                    f"{len(generated_text)} حرفاً ❤️"
+                )
+
+                return final_post, title
+
+            except Exception as error:
+
+                last_error = error
+
+                print(
+                    f"تعذرت محاولة التوليد "
+                    f"باستخدام {model_name}: "
+                    f"{str(error)[:250]}"
+                )
+
+                time.sleep(2)
 
     raise RuntimeError(
-        f"فشلت جميع نماذج Groq: {last_error}"
+        f"فشلت جميع محاولات إنشاء المنشور: {last_error}"
     )
 
 
 # ==========================================
-# 19. مهمة النشر اليومية
+# 15. مهمة النشر اليومية
 # ==========================================
 
 def job(section_name):
 
     print("=" * 45)
 
-    print(
-        f"بدأ إنشاء منشور: {section_name}"
-    )
+    print(f"بدأ إنشاء منشور: {section_name}")
 
     try:
 
@@ -763,9 +604,7 @@ def job(section_name):
 
             save_to_history(new_title)
 
-            print(
-                f"تم النشر بنجاح: {new_title}"
-            )
+            print(f"تم النشر بنجاح: {new_title}")
 
             print(
                 "تم حفظ المنشور في ذاكرة Railway /data"
@@ -780,14 +619,14 @@ def job(section_name):
     except Exception as error:
 
         print(
-            f"حدث خطأ أثناء تنفيذ المهمة: {error}"
+            f"لم يتم النشر بسبب خطأ: {error}"
         )
 
     print("=" * 45)
 
 
 # ==========================================
-# 20. تشغيل ريحانة
+# 16. تشغيل ريحانة
 # ==========================================
 
 if __name__ == "__main__":
@@ -816,10 +655,8 @@ if __name__ == "__main__":
 
     print("=" * 50)
 
-    # نشر الافتتاحية وتثبيتها إن لم يسبق نشرها
-    publish_startup_announcement()
+    # لا يوجد منشور افتتاحي عند إعادة التشغيل
 
-    # جدولة المنشورات الأربعة
     for post_time, section_name in POST_TIMES:
 
         schedule.every().day.at(post_time).do(
