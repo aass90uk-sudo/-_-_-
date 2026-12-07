@@ -68,9 +68,7 @@ SECTIONS = {
 أنت كاتب محتوى متخصص في الوعي الزوجي، الصحة النفسية والجسدية في الزواج، والعلاقات الأسرية.
 اكتب منشوراً لقناة تيليجرام باللهجة السعودية أو الخليجية البيضاء، بأسلوب راقٍ ومحافظ وعلمي ودافئ.
 التزم بهذا الهيكل:
-1. عنوان جذاب ومباشر يلامس مشكلة حقيقية بين الزوجين.
-اجعل العنوان عريضاً بهذا الشكل:
-*العنوان*
+1. في السطر الأول اكتب عنواناً جذاباً ومباشراً يلامس مشكلة حقيقية بين الزوجين، بين هذين الرمزين بهذا الشكل فقط: •عنوان المنشور•
 2. اكسر مفهوماً خاطئاً شائعاً بين الأزواج بأسلوب لطيف.
 3. قدم تفسيراً نفسياً أو علمياً مبسطاً بلغة محترمة وواضحة.
 4. اكتب الحل الذهبي في سطرين بأسلوب دافئ وحنون.
@@ -80,6 +78,7 @@ SECTIONS = {
 الشروط:
 - طول المنشور من 160 إلى 200 كلمة.
 - لا تكتب أي مقدمة قبل العنوان.
+- لا تستخدم علامات Markdown مثل ### أو **، ولا زخارف أو رموزاً إضافية على العناوين.
 - اجعل الموضوع والفكرة والزاوية مختلفة عن العناوين السابقة.
 - استخدم فقرات قصيرة ومريحة للعين.
 - تجنب اللغة الأكاديمية الجافة.
@@ -172,15 +171,19 @@ def save_to_history(title):
         json.dump(history, file, ensure_ascii=False, indent=2)
 
 
+def clean_generated_text(post_text):
+    lines = post_text.strip().splitlines()
+    if not lines:
+        return ""
+
+    title = lines[0].replace("*", "").replace("•", "").strip()
+    lines[0] = f"•{title}•"
+    return "\n".join(lines).replace("**", "").replace("*", "")
+
+
 def extract_title(post_text):
     first_line = post_text.splitlines()[0] if post_text.splitlines() else "بدون عنوان"
-    return (
-        first_line
-        .replace("**", "")
-        .replace("•", "")
-        .replace("*", "")
-        .strip()
-    )
+    return first_line.replace("•", "").replace("*", "").strip()
 
 
 def build_unique_prompt(section, history):
@@ -217,7 +220,7 @@ def generate_unique_post(section):
             if not generated_text:
                 raise ValueError("النص الناتج فارغ")
 
-            generated_text = generated_text.strip()
+            generated_text = clean_generated_text(generated_text)
             title = extract_title(generated_text)
 
             # الاقتباس التمهيدي للمنشور التالي (باب القصة فقط)
